@@ -36,7 +36,7 @@
   "dependencies": {
     "mathjax-full": "^3.2.2",
     "mermaid": "^12.3.0",
-    "nodemailer": "^6.10.1",
+    "nodemailer": "^10.6.1",
     "svg-captcha": "^1.4.0",
     "vue-i18n": "^11.4.19"
   },
