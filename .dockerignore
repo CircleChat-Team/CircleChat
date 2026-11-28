@@ -1,0 +1,36 @@
+# 依赖与构建产物（镜像内重新安装/构建）
+node_modules
+.nitro
+.output
+public/dist
+
+# 运行时数据（必须用卷/挂载持久化）
+data
+public/uploads
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+*.log
+
+# 版本库与本地配置
+.git
+.gitignore
+.github
+.codebuddy
+.vscode
+.idea
+
+# 环境变量 / 密钥
+.env
+.env.*
+!.env.example
+
+# 备份 / 导出
+backups
+backup
+export
+chat_history*
+
+# 构建不需要的开发工具
+tools
