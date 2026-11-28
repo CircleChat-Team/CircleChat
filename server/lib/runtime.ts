@@ -26,6 +26,7 @@ import * as moderate from './moderate';
 import * as mailbox from './mailbox';
 import * as appconfig from './appconfig';
 import * as github from './github';
+import * as mailer from './mailer';
 import * as steam from './steam';
 import * as discord from './discord';
 import * as captcha from './captcha';
@@ -2536,6 +2537,155 @@ function handleApi(req: any, res: any, urlObj: any, pathname: string, ip: string
         audit.add({ actor: me.username, action: 'oauth.config', detail: auditDetail('log.detail.oauth.config'), ip });
         sendJSON(res, 200, { ok: true });
         logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+      }).catch((e) => {
+        sendJSON(res, e.message === 'BODY_TOO_LARGE' ? 413 : 400, { ok: false, error: 'api.badRequest' });
+      });
+      return;
+    }
+
+    // GET /api/admin/smtp —— SMTP 配置（密码只回报「是否已设置」，永不下发）
+    if (pathname === '/api/admin/smtp' && req.method === 'GET') {
+      const c = mailer.readConfig();
+      sendJSON(res, 200, {
+        ok: true,
+        smtp: {
+          host: c.host,
+          port: c.port,
+          secure: c.secure,
+          user: c.user,
+          hasPass: !!c.pass,
+          from: c.from,
+          fromName: c.fromName,
+          configured: mailer.isConfigured(c)
+        }
+      });
+      logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+      return;
+    }
+
+    // POST /api/admin/smtp —— 保存 SMTP 配置 {host, port, secure, user, pass?, from, fromName?, clear?}
+    // pass 留空表示「不修改」；clear:true 清空全部配置。
+    if (pathname === '/api/admin/smtp' && req.method === 'POST') {
+      readBody(req, 8192).then((body) => {
+        let o: any = null;
+        try { o = JSON.parse(body.toString('utf8')); } catch (e) {  }
+        if (!o || typeof o !== 'object') {
+          sendJSON(res, 400, { ok: false, error: 'api.badRequest' });
+          logger.write({ ip, method: req.method, url: pathname, status: 400, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+          return;
+        }
+        if (o.clear) {
+          mailer.clearConfig();
+          audit.add({ actor: me.username, action: 'smtp.config', detail: auditDetail('log.detail.smtp.clear'), ip });
+          sendJSON(res, 200, { ok: true, cleared: true });
+          logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+          return;
+        }
+
+        const host = typeof o.host === 'string' ? o.host.trim().slice(0, 253) : '';
+        const port = Number(o.port);
+        const secure = typeof o.secure === 'string' ? o.secure : '';
+        const user = typeof o.user === 'string' ? o.user.trim().slice(0, 128) : '';
+        const pass = typeof o.pass === 'string' ? o.pass.slice(0, 256) : '';
+        const from = typeof o.from === 'string' ? o.from.trim().slice(0, 254) : '';
+        const fromName = typeof o.fromName === 'string' ? o.fromName.trim().slice(0, 64) : '';
+
+        if (!/^[A-Za-z0-9._:\[\]-]{1,253}$/.test(host)) {
+          sendJSON(res, 400, { ok: false, error: 'admin.smtp.badHost' });
+          logger.write({ ip, method: req.method, url: pathname, status: 400, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+          return;
+        }
+        if (!Number.isInteger(port) || port < 1 || port > 65535) {
+          sendJSON(res, 400, { ok: false, error: 'admin.smtp.badPort' });
+          logger.write({ ip, method: req.method, url: pathname, status: 400, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+          return;
+        }
+        if (secure !== 'starttls' && secure !== 'ssl' && secure !== 'none') {
+          sendJSON(res, 400, { ok: false, error: 'admin.smtp.badSecure' });
+          logger.write({ ip, method: req.method, url: pathname, status: 400, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+          return;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(from)) {
+          sendJSON(res, 400, { ok: false, error: 'admin.smtp.badFrom' });
+          logger.write({ ip, method: req.method, url: pathname, status: 400, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+          return;
+        }
+        if (user && /[\r\n]/.test(user)) {
+          sendJSON(res, 400, { ok: false, error: 'admin.smtp.badUser' });
+          logger.write({ ip, method: req.method, url: pathname, status: 400, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+          return;
+        }
+        if (/[\r\n]/.test(pass)) {
+          sendJSON(res, 400, { ok: false, error: 'admin.smtp.badPass' });
+          logger.write({ ip, method: req.method, url: pathname, status: 400, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+          return;
+        }
+        if (fromName && /[\r\n]/.test(fromName)) {
+          sendJSON(res, 400, { ok: false, error: 'admin.smtp.badFromName' });
+          logger.write({ ip, method: req.method, url: pathname, status: 400, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+          return;
+        }
+
+        const cur = mailer.readConfig();
+        mailer.writeConfig({
+          host,
+          port,
+          secure,
+          user,
+          pass: pass || cur.pass,
+          from,
+          fromName: fromName || 'CircleChat'
+        });
+        audit.add({
+          actor: me.username,
+          action: 'smtp.config',
+          detail: auditDetail('log.detail.smtp.config', { host, port }),
+          ip
+        });
+        sendJSON(res, 200, { ok: true });
+        logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+      }).catch((e) => {
+        sendJSON(res, e.message === 'BODY_TOO_LARGE' ? 413 : 400, { ok: false, error: 'api.badRequest' });
+      });
+      return;
+    }
+
+    // POST /api/admin/smtp/test —— 用已保存的配置发一封测试邮件 {to, lang?}
+    if (pathname === '/api/admin/smtp/test' && req.method === 'POST') {
+      readBody(req, 2048).then((body) => {
+        let o: any = null;
+        try { o = JSON.parse(body.toString('utf8')); } catch (e) {  }
+        const to = o && typeof o.to === 'string' ? o.to.trim().slice(0, 254) : '';
+        const lang = o && typeof o.lang === 'string' ? o.lang : 'zh';
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+          sendJSON(res, 400, { ok: false, error: 'admin.smtp.badTo' });
+          logger.write({ ip, method: req.method, url: pathname, status: 400, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+          return;
+        }
+        if (!mailer.isConfigured()) {
+          sendJSON(res, 200, { ok: false, error: 'admin.smtp.notConfigured' });
+          logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+          return;
+        }
+        mailer.sendTest(to, lang).then(() => {
+          audit.add({ actor: me.username, action: 'smtp.test', detail: auditDetail('log.detail.smtp.test', { to }), ip });
+          sendJSON(res, 200, { ok: true });
+          logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+        }).catch((e) => {
+          const code = String((e && e.code) || 'unknown');
+          const map: Record<string, string> = {
+            not_configured: 'admin.smtp.notConfigured',
+            auth: 'admin.smtp.errAuth',
+            connect: 'admin.smtp.errConnect',
+            timeout: 'admin.smtp.errTimeout',
+            tls: 'admin.smtp.errTls',
+            mail: 'admin.smtp.errMail',
+            message: 'admin.smtp.errMessage'
+          };
+          audit.add({ actor: me.username, action: 'smtp.test', detail: auditDetail('log.detail.smtp.testFail', { to }), ip });
+          sendJSON(res, 200, { ok: false, error: map[code] || 'admin.smtp.errUnknown' });
+          logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+        });
       }).catch((e) => {
         sendJSON(res, e.message === 'BODY_TOO_LARGE' ? 413 : 400, { ok: false, error: 'api.badRequest' });
       });

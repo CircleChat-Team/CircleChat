@@ -59,6 +59,8 @@ export const ACTION_KEYS: Record<string, string> = {
   'oauth.bind': 'admin.action.oauthBind',
   'oauth.unbind': 'admin.action.oauthUnbind',
   'oauth.config': 'admin.action.oauthConfig',
+  'smtp.config': 'admin.action.smtpConfig',
+  'smtp.test': 'admin.action.smtpTest',
   'admin.captcha': 'admin.action.captcha',
   'admin.file.delBatch': 'admin.action.fileDelBatch',
   'admin.log.clear': 'admin.action.logClear',
@@ -100,6 +102,11 @@ export const ACTION_GROUPS: ActionGroup[] = [
     key: 'oauth',
     label: 'admin.logGroup.oauth',
     actions: ['oauth.login', 'oauth.bind', 'oauth.unbind', 'oauth.config']
+  },
+  {
+    key: 'smtp',
+    label: 'admin.logGroup.smtp',
+    actions: ['smtp.config', 'smtp.test']
   },
   {
     key: 'message',

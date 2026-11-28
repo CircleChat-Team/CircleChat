@@ -12,6 +12,7 @@ import FilesCard from './components/admin/FilesCard.vue';
 import LogsCard from './components/admin/LogsCard.vue';
 import ModerationCard from './components/admin/ModerationCard.vue';
 import SecurityCard from './components/admin/SecurityCard.vue';
+import SmtpCard from './components/admin/SmtpCard.vue';
 import MiniCard from './components/admin/MiniCard.vue';
 import Dialog from './components/common/Dialog.vue';
 
@@ -39,6 +40,7 @@ const tabs = [
   { id: 'moderation', label: 'admin.tab.moderation' },
   { id: 'files', label: 'admin.tab.files' },
   { id: 'security', label: 'admin.tab.security' },
+  { id: 'smtp', label: 'admin.tab.smtp' },
   { id: 'mini', label: 'admin.tab.mini' },
   { id: 'logs', label: 'admin.tab.logs' }
 ];
@@ -112,12 +114,12 @@ function logout(): void {
       </div>
     </header>
 
-    <nav class="flex shrink-0 items-center gap-1 border-b border-line bg-panel/80 px-3 backdrop-blur-xl">
+    <nav class="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-line bg-panel/80 px-3 backdrop-blur-xl">
       <button
         v-for="t in tabs"
         :key="t.id"
         type="button"
-        class="relative -mb-px border-b-2 px-3 py-2.5 text-[13px] transition-colors"
+        class="relative -mb-px shrink-0 border-b-2 px-3 py-2.5 text-[13px] transition-colors"
         :class="active === t.id ? 'border-primary font-medium text-ink' : 'border-transparent text-muted hover:text-ink'"
         @click="active = t.id"
       >
@@ -127,13 +129,14 @@ function logout(): void {
 
     <main class="min-h-0 flex-1 overflow-y-auto">
       <!-- 窄屏保持单列满宽；桌面端放宽，避免表格/列表两侧留大片空白 -->
-      <div class="mx-auto max-w-190 px-4 py-5 pb-10 lg:max-w-[1120px] xl:max-w-[1400px]">
+      <div class="mx-auto max-w-190 px-4 py-5 pb-10 lg:max-w-280 xl:max-w-350">
         <ApprovalsCard v-if="active === 'approvals'" />
         <UsersCard v-if="active === 'users'" :me="me" />
         <GroupsCard v-if="active === 'groups'" />
         <ModerationCard v-if="active === 'moderation'" />
         <FilesCard v-if="active === 'files'" />
         <SecurityCard v-if="active === 'security'" />
+        <SmtpCard v-if="active === 'smtp'" />
         <MiniCard v-if="active === 'mini'" />
         <LogsCard v-if="active === 'logs'" />
       </div>
