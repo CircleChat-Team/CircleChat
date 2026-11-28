@@ -2,7 +2,8 @@ name: Lint
 
 on:
   push:
-    branches: [master, dev]
+    # 默认分支是 main；原配置写了不存在的 master，push 到 main 不会触发
+    branches: [main, dev]
   pull_request:
 
 jobs:

@@ -15,8 +15,10 @@ updates:
       prefix: "chore(deps)"
       prefix-development: "chore(deps-dev)"
       include: "scope"
+    # 仓库里没有 dependencies 标签，用现有的类型标签（与手工标注保持一致）
     labels:
-      - "dependencies"
+      - "· PR"
+      - "· Opt"
     # 次要 / 补丁更新合并成一个 PR，减少噪音；主版本仍各自单独开 PR
     groups:
       npm-minor-patch:
@@ -39,7 +41,8 @@ updates:
       prefix: "chore(ci)"
       include: "scope"
     labels:
-      - "dependencies"
+      - "· PR"
+      - "· Opt"
     groups:
       actions-minor-patch:
         patterns:
