@@ -19,7 +19,7 @@
   "license": "GPL-3.0-or-later",
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "@types/node": "^26.6.7",
+    "@types/node": "^26.6.11",
     "@types/nodemailer": "^6.4.24",
     "@vitejs/plugin-vue": "^6.0.11",
     "esbuild": "^0.28.2",
@@ -29,7 +29,7 @@
     "nitropack": "^2.14.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
-    "vite": "^8.3.8",
+    "vite": "^8.4.0",
     "vue": "^3.5.46",
     "vue-tsc": "^3.3.14"
   },
@@ -38,7 +38,7 @@
     "mermaid": "^12.3.0",
     "nodemailer": "^10.6.1",
     "svg-captcha": "^1.4.0",
-    "vue-i18n": "^11.4.23"
+    "vue-i18n": "^11.4.24"
   },
   "overrides": {
     "@xmldom/xmldom": "^0.9.12"
