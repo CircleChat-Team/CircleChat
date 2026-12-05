@@ -69,6 +69,8 @@ export interface StoredUser {
   updated?: number;
   /** 最后一次在线时间（ms）；在线状态由 WS 连接决定，这里只记「离线时最后一次见到」 */
   lastSeen?: number;
+  /** 钱包余额（整数积分） */
+  balance?: number;
 }
 
 interface UserRow {
@@ -82,6 +84,7 @@ interface UserRow {
   status?: string | null;
   mustChange?: number | null;
   last_seen?: number | null;
+  balance?: number | null;
 }
 
 function rowToUser(r: UserRow | null): StoredUser | null {
@@ -94,6 +97,7 @@ function rowToUser(r: UserRow | null): StoredUser | null {
   try { u.settings = r.settings ? JSON.parse(r.settings) : {}; } catch { u.settings = {}; }
   if (r.updated != null) u.updated = r.updated;
   if (r.last_seen != null) u.lastSeen = Number(r.last_seen);
+  if (r.balance != null) u.balance = Number(r.balance);
   return u;
 }
 
@@ -143,7 +147,7 @@ function migrateFromJson(): void {
 
 /** 返回 { name: StoredUser } 供接口层使用 */
 export function loadUsers(): Record<string, StoredUser> {
-  const rows = open().prepare('SELECT name, pass, created, role, image, settings, updated, last_seen FROM users').all() as unknown as UserRow[];
+  const rows = open().prepare('SELECT name, pass, created, role, image, settings, updated, last_seen, balance FROM users').all() as unknown as UserRow[];
   const map: Record<string, StoredUser> = {};
   for (const r of rows) map[r.name] = rowToUser(r) as StoredUser;
   return map;
@@ -300,6 +304,23 @@ export function isAdmin(username: string): boolean {
   return getRole(username) === 'admin';
 }
 
+/** 读取钱包余额（整数积分）；用户不存在或旧库列为空都按 0 */
+export function getBalance(name: string): number {
+  if (!name) return 0;
+  const r = open().prepare('SELECT COALESCE(balance, 0) AS b FROM users WHERE name = ?')
+    .get(String(name)) as { b: number } | undefined;
+  return r ? Number(r.b) || 0 : 0;
+}
+
+/** 直接设置余额（调用方负责范围校验）；用户不存在返回 false */
+export function setBalance(name: string, value: number): boolean {
+  const n = Number(value);
+  if (!name || !Number.isFinite(n)) return false;
+  const r = open().prepare('UPDATE users SET balance = ?, updated = ? WHERE name = ?')
+    .run(Math.max(0, Math.floor(n)), Date.now(), String(name));
+  return !!(r && r.changes > 0);
+}
+
 /** 新建用户（管理员接口使用）；用户名已存在返回 false */
 export function createUser(name: string, password: string, role?: string): boolean {
   if (!name || !password) return false;
@@ -311,8 +332,15 @@ export function createUser(name: string, password: string, role?: string): boole
 /** 删除用户；用户不存在返回 false */
 export function deleteUser(name: string): boolean {
   if (!name) return false;
-  const r = open().prepare('DELETE FROM users WHERE name = ?').run(name);
-  return !!(r && r.changes > 0);
+  const d = open();
+  const r = d.prepare('DELETE FROM users WHERE name = ?').run(name);
+  if (!r || r.changes <= 0) return false;
+  try {
+    d.prepare('DELETE FROM checkins WHERE username = ?').run(name);
+  } catch {
+    /* 旧库尚未迁移时忽略 */
+  }
+  return true;
 }
 
 /** 设置/清除用户头像；image 传 null 或空串表示清除；用户不存在返回 false */
@@ -450,6 +478,11 @@ export function renameUser(oldName: string, newName: string): boolean {
   d.prepare('BEGIN').run();
   try {
     d.prepare('UPDATE users SET name = ?, updated = ? WHERE name = ?').run(neu, now, old);
+    try {
+      d.prepare('UPDATE checkins SET username = ? WHERE username = ?').run(neu, old);
+    } catch {
+      /* 旧库尚未迁移时忽略 */
+    }
     d.prepare('UPDATE messages SET "from" = ? WHERE "from" = ?').run(neu, old);
     const dmRows = d.prepare('SELECT idx, dm FROM messages WHERE dm IS NOT NULL').all() as { idx: number; dm: string }[];
     for (const row of dmRows) {

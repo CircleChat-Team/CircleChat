@@ -90,7 +90,7 @@ onMounted(load);
         v-model="newName"
         type="text"
         maxlength="20"
-        class="h-[34px] min-w-0 flex-1 rounded-lg border border-line bg-fill px-2.5 text-[13px] outline-none transition-colors focus:border-primary"
+        class="h-8.5 min-w-0 flex-1 rounded-lg border border-line bg-fill px-2.5 text-[13px] outline-none transition-colors focus:border-primary"
         :placeholder="tr('admin.add.namePlaceholder')"
         @keydown.enter.prevent="focusPass"
       >
@@ -99,14 +99,14 @@ onMounted(load);
         v-model="newPass"
         type="password"
         maxlength="64"
-        class="h-[34px] min-w-0 flex-1 rounded-lg border border-line bg-fill px-2.5 text-[13px] outline-none transition-colors focus:border-primary"
+        class="h-8.5 min-w-0 flex-1 rounded-lg border border-line bg-fill px-2.5 text-[13px] outline-none transition-colors focus:border-primary"
         :placeholder="tr('reg.passPlaceholder')"
         @keydown.enter.prevent="add"
       >
       <!-- 权限组：普通用户 / 管理员（服务端 /api/admin/user/add 本来就收 role，此前只是没给入口） -->
       <select
         v-model="newRole"
-        class="h-[34px] shrink-0 rounded-lg border border-line bg-fill px-2 text-[13px] outline-none transition-colors focus:border-primary"
+        class="h-8.5 shrink-0 rounded-lg border border-line bg-fill px-2 text-[13px] outline-none transition-colors focus:border-primary"
         :title="tr('admin.add.role')"
         :aria-label="tr('admin.add.role')"
       >
@@ -115,7 +115,7 @@ onMounted(load);
       </select>
       <button
         type="button"
-        class="h-[34px] shrink-0 rounded-lg bg-primary px-3.5 text-[13px] text-white transition-colors hover:bg-primary-dark"
+        class="h-8.5 shrink-0 rounded-lg bg-primary px-3.5 text-[13px] text-white transition-colors hover:bg-primary-dark"
         @click="add"
       >
         {{ tr('admin.add.submit') }}
@@ -149,6 +149,10 @@ onMounted(load);
           {{ u.name }}{{ u.name === me ? tr('common.me') : '' }}
         </span>
         <span v-if="u.role === 'admin'" class="shrink-0 text-[11px] text-primary">{{ tr('common.admin') }}</span>
+        <span
+          class="hidden shrink-0 text-[11px] text-muted sm:inline"
+          :title="tr('admin.users.balance')"
+        >{{ tr('admin.users.balance') }} {{ u.balance ?? 0 }}</span>
         <span class="shrink-0 text-[11px]" :class="u.online ? 'text-primary' : 'text-muted'">
           {{ statusText(u) }}
         </span>

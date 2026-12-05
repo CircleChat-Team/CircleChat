@@ -7,6 +7,8 @@ import LangMenu from './components/common/LangMenu.vue';
 import ThemeToggle from './components/common/ThemeToggle.vue';
 import ApprovalsCard from './components/admin/ApprovalsCard.vue';
 import UsersCard from './components/admin/UsersCard.vue';
+import WalletCard from './components/admin/WalletCard.vue';
+import ShopCard from './components/admin/ShopCard.vue';
 import GroupsCard from './components/admin/GroupsCard.vue';
 import FilesCard from './components/admin/FilesCard.vue';
 import LogsCard from './components/admin/LogsCard.vue';
@@ -36,6 +38,8 @@ provide('toast', toast);
 const tabs = [
   { id: 'approvals', label: 'admin.tab.approvals' },
   { id: 'users', label: 'admin.tab.users' },
+  { id: 'wallet', label: 'admin.tab.wallet' },
+  { id: 'shop', label: 'admin.tab.shop' },
   { id: 'groups', label: 'admin.tab.groups' },
   { id: 'moderation', label: 'admin.tab.moderation' },
   { id: 'files', label: 'admin.tab.files' },
@@ -132,6 +136,8 @@ function logout(): void {
       <div class="mx-auto max-w-190 px-4 py-5 pb-10 lg:max-w-280 xl:max-w-350">
         <ApprovalsCard v-if="active === 'approvals'" />
         <UsersCard v-if="active === 'users'" :me="me" />
+        <WalletCard v-if="active === 'wallet'" />
+        <ShopCard v-if="active === 'shop'" />
         <GroupsCard v-if="active === 'groups'" />
         <ModerationCard v-if="active === 'moderation'" />
         <FilesCard v-if="active === 'files'" />

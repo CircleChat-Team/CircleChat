@@ -25,6 +25,7 @@ export const ACTION_KEYS: Record<string, string> = {
   'admin.user.del': 'admin.action.userDel',
   'admin.user.pass': 'admin.action.userPass',
   'admin.user.role': 'admin.action.userRole',
+  'admin.user.balance': 'admin.action.userBalance',
   'admin.file.del': 'admin.action.fileDel',
   'group.create': 'admin.action.groupCreate',
   'group.dissolve': 'admin.action.groupDissolve',
@@ -61,6 +62,9 @@ export const ACTION_KEYS: Record<string, string> = {
   'oauth.config': 'admin.action.oauthConfig',
   'smtp.config': 'admin.action.smtpConfig',
   'smtp.test': 'admin.action.smtpTest',
+  'wallet.checkin': 'admin.action.walletCheckin',
+  'wallet.config': 'admin.action.walletConfig',
+  'shop.config': 'admin.action.shopConfig',
   'admin.captcha': 'admin.action.captcha',
   'admin.file.delBatch': 'admin.action.fileDelBatch',
   'admin.log.clear': 'admin.action.logClear',
@@ -109,6 +113,16 @@ export const ACTION_GROUPS: ActionGroup[] = [
     actions: ['smtp.config', 'smtp.test']
   },
   {
+    key: 'wallet',
+    label: 'admin.logGroup.wallet',
+    actions: ['wallet.checkin', 'wallet.config']
+  },
+  {
+    key: 'shop',
+    label: 'admin.logGroup.shop',
+    actions: ['shop.config']
+  },
+  {
     key: 'message',
     label: 'admin.logGroup.message',
     actions: ['msg', 'group.msg', 'dm.msg', 'recall', 'group.recall', 'dm.recall', 'upload', 'msg.report']
@@ -133,7 +147,7 @@ export const ACTION_GROUPS: ActionGroup[] = [
     actions: [
       'admin.review.approve', 'admin.review.reject', 'admin.user.add', 'admin.user.del',
       'admin.user.pass', 'admin.user.role', 'admin.user.image', 'admin.user.rename',
-      'admin.file.del', 'admin.file.delBatch', 'admin.log.clear', 'admin.captcha'
+      'admin.user.balance', 'admin.file.del', 'admin.file.delBatch', 'admin.log.clear', 'admin.captcha'
     ]
   },
   {

@@ -23,6 +23,37 @@ export interface UserItem {
   platform?: { web: boolean; client: boolean } | null;
   /** 最后在线时间（ms），离线时用于显示「最后在线 x」 */
   lastSeen?: number | null;
+  /** 钱包余额（整数积分） */
+  balance?: number;
+}
+
+/** 钱包 / 签到（GET /api/wallet） */
+export interface WalletCheckinItem {
+  day: string;
+  amount: number;
+  ts: number;
+}
+
+export interface WalletInfo {
+  balance: number;
+  reward: number;
+  checkedToday: boolean;
+  history: WalletCheckinItem[];
+}
+
+/** 商店配置（GET /api/shop、GET /api/admin/shop） */
+export interface ShopProduct {
+  id: string;
+  name: string;
+  price: number;
+  desc: string;
+  css: string;
+}
+
+export interface ShopConfig {
+  name: string;
+  style: string;
+  products: ShopProduct[];
 }
 
 /** 待审核注册申请（GET /api/admin/approvals） */

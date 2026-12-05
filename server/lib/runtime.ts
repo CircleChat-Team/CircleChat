@@ -27,6 +27,8 @@ import * as mailbox from './mailbox';
 import * as appconfig from './appconfig';
 import * as github from './github';
 import * as mailer from './mailer';
+import * as wallet from './wallet';
+import * as shop from './shop';
 import * as steam from './steam';
 import * as discord from './discord';
 import * as captcha from './captcha';
@@ -805,6 +807,9 @@ function requiredScope(method: string, pathname: string): string {
   if (pathname === '/api/pass' || pathname.indexOf('/api/twofa/') === 0 || pathname === '/api/oauth/github/unbind') return 'security';
   // 账号 - 资料 / 设置（POST 为写）
   if (pathname === '/api/profile' || pathname === '/api/settings') return m === 'POST' ? 'profile.write' : 'profile.read';
+  // 钱包 / 签到 / 商店
+  if (pathname === '/api/wallet' || pathname === '/api/shop') return 'profile.read';
+  if (pathname === '/api/checkin') return 'profile.write';
   if (pathname === '/api/me/notifications/read') return 'profile.write';
   // 账号 - 只读（资料 / 处罚 / 申诉 / 通知 / 公告）
   if (pathname === '/api/me' || pathname === '/api/oauth/me' ||
@@ -1989,6 +1994,7 @@ function handleApi(req: any, res: any, urlObj: any, pathname: string, ip: string
       ok: true,
       username: me.username,
       role: auth.getRole(me.username),
+      balance: auth.getBalance(me.username),
       online,
       away: currentAway(),
       platforms: currentPlatforms(), // 在线用户的连接来源（网页端 / 桌面客户端）
@@ -2351,6 +2357,56 @@ function handleApi(req: any, res: any, urlObj: any, pathname: string, ip: string
       online: online.has(name),
       msgs: counts[name] || 0
     });
+    logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+    return;
+  }
+
+  // GET /api/wallet —— 当前用户钱包：余额 / 今日签到状态 / 每日额度 / 最近记录
+  if (pathname === '/api/wallet' && req.method === 'GET') {
+    try {
+      sendJSON(res, 200, {
+        ok: true,
+        balance: auth.getBalance(me.username),
+        reward: wallet.dailyReward(),
+        checkedToday: wallet.checkedToday(me.username),
+        history: wallet.history(me.username, 30)
+      });
+    } catch {
+      sendJSON(res, 200, { ok: false, error: 'wallet.loadFailed' });
+    }
+    logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+    return;
+  }
+
+  // POST /api/checkin —— 每日签到；同一天重复请求由 checkins 唯一索引兜底
+  if (pathname === '/api/checkin' && req.method === 'POST') {
+    let r: ReturnType<typeof wallet.checkIn>;
+    try {
+      r = wallet.checkIn(me.username);
+    } catch {
+      sendJSON(res, 200, { ok: false, error: 'wallet.checkinFailed' });
+      logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+      return;
+    }
+    if (!r.ok) {
+      sendJSON(res, 200, { ok: false, error: r.error === 'already' ? 'wallet.alreadyChecked' : 'api.user.notFound' });
+      logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+      return;
+    }
+    audit.add({
+      actor: me.username,
+      action: 'wallet.checkin',
+      detail: auditDetail('log.detail.wallet.checkin', { amount: r.amount }),
+      ip
+    });
+    sendJSON(res, 200, { ok: true, balance: r.balance, amount: r.amount, day: r.day });
+    logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+    return;
+  }
+
+  // GET /api/shop —— 商店配置（登录后可看；目前只展示，不执行购买）
+  if (pathname === '/api/shop' && req.method === 'GET') {
+    sendJSON(res, 200, { ok: true, shop: shop.readShop() });
     logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
     return;
   }
@@ -2885,10 +2941,101 @@ function handleApi(req: any, res: any, urlObj: any, pathname: string, ip: string
         image: safeAvatar(raw[name].image),
         online: online.has(name),
         platform: platforms[name] || null, // 连接来源：网页端 / 桌面客户端 / 两端（离线为 null）
-        lastSeen: ensureLastSeen()[name] || null
+        lastSeen: ensureLastSeen()[name] || null,
+        balance: Number(raw[name].balance) || 0
       }));
       sendJSON(res, 200, { ok: true, users });
       logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+      return;
+    }
+
+    // GET /api/admin/wallet —— 签到额度配置
+    if (pathname === '/api/admin/wallet' && req.method === 'GET') {
+      sendJSON(res, 200, { ok: true, reward: wallet.dailyReward() });
+      logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+      return;
+    }
+
+    // POST /api/admin/wallet —— 保存每日签到额度 {reward}
+    if (pathname === '/api/admin/wallet' && req.method === 'POST') {
+      readBody(req, 2048).then((body) => {
+        let o: any = null;
+        try { o = JSON.parse(body.toString('utf8')); } catch (e) {  }
+        const reward = o ? Number(o.reward) : NaN;
+        if (!Number.isInteger(reward) || reward < 0 || reward > wallet.MAX_REWARD) {
+          sendJSON(res, 400, { ok: false, error: 'admin.wallet.badReward' });
+          logger.write({ ip, method: req.method, url: pathname, status: 400, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+          return;
+        }
+        const saved = wallet.saveDailyReward(reward);
+        audit.add({
+          actor: me.username,
+          action: 'wallet.config',
+          detail: auditDetail('log.detail.wallet.config', { amount: saved }),
+          ip
+        });
+        sendJSON(res, 200, { ok: true, reward: saved });
+        logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+      }).catch((e) => {
+        sendJSON(res, e.message === 'BODY_TOO_LARGE' ? 413 : 400, { ok: false, error: 'api.badRequest' });
+      });
+      return;
+    }
+
+    // GET /api/admin/shop —— 商店配置（名称 / 标题样式 / 预设商品）
+    if (pathname === '/api/admin/shop' && req.method === 'GET') {
+      sendJSON(res, 200, { ok: true, shop: shop.readShop() });
+      logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+      return;
+    }
+
+    // POST /api/admin/shop —— 保存商店配置 {name, style, products}；{reset:true} 恢复默认
+    if (pathname === '/api/admin/shop' && req.method === 'POST') {
+      readBody(req, 65536).then((body) => {
+        let o: any = null;
+        try { o = JSON.parse(body.toString('utf8')); } catch (e) {  }
+        if (!o || typeof o !== 'object') {
+          sendJSON(res, 400, { ok: false, error: 'api.badRequest' });
+          logger.write({ ip, method: req.method, url: pathname, status: 400, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+          return;
+        }
+        if (o.reset) {
+          shop.resetShop();
+          audit.add({
+            actor: me.username,
+            action: 'shop.config',
+            detail: auditDetail('log.detail.shop.reset'),
+            ip
+          });
+          sendJSON(res, 200, { ok: true, shop: shop.readShop() });
+          logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+          return;
+        }
+        const name = typeof o.name === 'string' ? o.name.trim().slice(0, shop.MAX_NAME) : '';
+        if (!name) {
+          sendJSON(res, 400, { ok: false, error: 'admin.shop.badName' });
+          logger.write({ ip, method: req.method, url: pathname, status: 400, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+          return;
+        }
+        const style = typeof o.style === 'string' ? o.style.slice(0, shop.MAX_CSS) : '';
+        const products = shop.sanitizeProducts(o.products);
+        if (!products) {
+          sendJSON(res, 400, { ok: false, error: 'admin.shop.badProducts' });
+          logger.write({ ip, method: req.method, url: pathname, status: 400, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+          return;
+        }
+        shop.saveShop({ name, style, products });
+        audit.add({
+          actor: me.username,
+          action: 'shop.config',
+          detail: auditDetail('log.detail.shop.config', { count: products.length }),
+          ip
+        });
+        sendJSON(res, 200, { ok: true, shop: shop.readShop() });
+        logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+      }).catch((e) => {
+        sendJSON(res, e.message === 'BODY_TOO_LARGE' ? 413 : 400, { ok: false, error: 'api.badRequest' });
+      });
       return;
     }
 
@@ -3071,6 +3218,39 @@ function handleApi(req: any, res: any, urlObj: any, pathname: string, ip: string
           ip
         });
         sendJSON(res, 200, { ok: true, changed: true });
+        logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+      }).catch((e) => {
+        sendJSON(res, e.message === 'BODY_TOO_LARGE' ? 413 : 400, { ok: false, error: 'api.badRequest' });
+      });
+      return;
+    }
+
+    // POST /api/admin/user/balance —— 直接设置用户余额 {name, balance}
+    if (pathname === '/api/admin/user/balance' && req.method === 'POST') {
+      readBody(req, 2048).then((body) => {
+        let o: any = null;
+        try { o = JSON.parse(body.toString('utf8')); } catch (e) {  }
+        const name = o && typeof o.name === 'string' ? o.name.trim() : '';
+        const balance = o ? Number(o.balance) : NaN;
+        if (!name || !Number.isInteger(balance) || balance < 0 || balance > wallet.MAX_BALANCE) {
+          sendJSON(res, 400, { ok: false, error: 'admin.users.balanceBad' });
+          logger.write({ ip, method: req.method, url: pathname, status: 400, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+          return;
+        }
+        const old = auth.getBalance(name);
+        if (!auth.setBalance(name, balance)) {
+          sendJSON(res, 404, { ok: false, error: 'api.user.notFound' });
+          logger.write({ ip, method: req.method, url: pathname, status: 404, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+          return;
+        }
+        audit.add({
+          actor: me.username,
+          action: 'admin.user.balance',
+          target: name,
+          detail: auditDetail('log.detail.user.balance', { name, old, new: balance }),
+          ip
+        });
+        sendJSON(res, 200, { ok: true, balance });
         logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
       }).catch((e) => {
         sendJSON(res, e.message === 'BODY_TOO_LARGE' ? 413 : 400, { ok: false, error: 'api.badRequest' });
@@ -4965,6 +5145,17 @@ export function handleHttp(req: any, res: any): void {
     const u = auth.authByCookie(req.headers.cookie);
     if (!u || !auth.isAdmin(u.username)) {
       res.writeHead(302, { Location: u ? '/chat.html' : '/login.html' });
+      res.end();
+      logger.write({ ip, method: req.method, url: pathname, status: 302, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+      return;
+    }
+  }
+
+  // 商店页需登录：未登录跳登录页（钱包 / 签到都依赖登录态）
+  if (pathname === '/shop.html') {
+    const u = auth.authByCookie(req.headers.cookie);
+    if (!u) {
+      res.writeHead(302, { Location: '/login.html' });
       res.end();
       logger.write({ ip, method: req.method, url: pathname, status: 302, ms: Date.now() - t0, ua: req.headers['user-agent'] });
       return;

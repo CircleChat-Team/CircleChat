@@ -16,13 +16,15 @@ import ProfilePassword from './components/chat/profile/ProfilePassword.vue';
 import ProfileTwofa from './components/chat/profile/ProfileTwofa.vue';
 import ProfileOauth from './components/chat/profile/ProfileOauth.vue';
 import ProfileApiKeys from './components/chat/profile/ProfileApiKeys.vue';
+import ProfileWallet from './components/chat/profile/ProfileWallet.vue';
 import ProfilePenalty from './components/chat/profile/ProfilePenalty.vue';
 import Dialog from './components/common/Dialog.vue';
 import type { PenaltyItem } from './types';
 
-type TabKey = 'profile' | 'security' | 'apikey' | 'penalty';
+type TabKey = 'profile' | 'wallet' | 'security' | 'apikey' | 'penalty';
 const tabs = [
   { id: 'profile' as TabKey, label: 'profile.tab.profile' },
+  { id: 'wallet' as TabKey, label: 'profile.tab.wallet' },
   { id: 'security' as TabKey, label: 'profile.tab.security' },
   { id: 'apikey' as TabKey, label: 'profile.tab.apikey' },
   { id: 'penalty' as TabKey, label: 'profile.tab.penalty' }
@@ -31,7 +33,7 @@ const active = ref<TabKey>('profile');
 
 function initTab(): void {
   const t = new URLSearchParams(location.search).get('tab') || '';
-  if (t === 'profile' || t === 'security' || t === 'apikey' || t === 'penalty') active.value = t;
+  if (t === 'profile' || t === 'wallet' || t === 'security' || t === 'apikey' || t === 'penalty') active.value = t;
 }
 
 // 处罚状态（身份块徽标 + 处罚列表共用）
@@ -113,12 +115,12 @@ onMounted(() => {
       </div>
     </header>
 
-    <nav class="flex shrink-0 items-center gap-1 border-b border-line bg-panel/80 px-3 backdrop-blur-xl">
+    <nav class="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-line bg-panel/80 px-3 backdrop-blur-xl">
       <button
         v-for="t in tabs"
         :key="t.id"
         type="button"
-        class="relative -mb-px border-b-2 px-3 py-2.5 text-[13px] transition-colors"
+        class="relative -mb-px shrink-0 border-b-2 px-3 py-2.5 text-[13px] transition-colors"
         :class="active === t.id ? 'border-primary font-medium text-ink' : 'border-transparent text-muted hover:text-ink'"
         @click="active = t.id"
       >
@@ -135,6 +137,10 @@ onMounted(() => {
           <ProfileName />
         </section>
       </div>
+
+      <section v-else-if="active === 'wallet'" class="rounded-card border border-line bg-panel p-4">
+        <ProfileWallet />
+      </section>
 
       <div v-else-if="active === 'security'" class="space-y-4">
         <section class="rounded-card border border-line bg-panel p-4">

@@ -48,6 +48,7 @@ export default defineConfig({
         login: 'src/main-login.ts',
         group: 'src/main-group.ts',
         profile: 'src/main-profile.ts',
+        shop: 'src/main-shop.ts',
         chat: 'src/main-chat.ts'
       },
       output: {

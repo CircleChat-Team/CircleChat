@@ -160,6 +160,14 @@ function openMyProfileCb(): void {
   userMenuOpen.value = false;
   openMyProfile();
 }
+function openWalletCb(): void {
+  userMenuOpen.value = false;
+  openMyProfile('wallet');
+}
+function openShopCb(): void {
+  userMenuOpen.value = false;
+  location.href = '/shop.html';
+}
 function openStyleCb(): void {
   userMenuOpen.value = false;
   openStyle();
@@ -333,6 +341,14 @@ function openHistorySearch(): void {
         <button type="button" class="user-menu-item" @click="openMyProfileCb">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z" /></svg>
           <span>{{ tr('chat.profile.self') }}</span>
+        </button>
+        <button type="button" class="user-menu-item" @click="openWalletCb">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 18v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1h-9a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h9zm-9-2h10V8H12v8zm4-2.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z" /></svg>
+          <span>{{ tr('chat.wallet') }}</span>
+        </button>
+        <button type="button" class="user-menu-item" @click="openShopCb">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zm10 0c-1.1 0-1.99.9-1.99 2S15.9 22 17 22s2-.9 2-2-.9-2-2-2zM7.16 14h9.9c.75 0 1.41-.41 1.75-1.03l3.58-6.49L20.69 5.5l-3.58 6.49H7.16L3.27 4H1v2h2l3.6 7.59L5.25 16c-.16.28-.25.61-.25.96C5 18.1 6.1 19 7 19h12v-2H7.16z" /></svg>
+          <span>{{ tr('chat.shop') }}</span>
         </button>
         <button type="button" class="user-menu-item" @click="openStyleCb">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-9 9c0 2.4.95 4.6 2.5 6.2l.7-.7V21a9 9 0 0 0 9-9l-.4-2.6a4 4 0 0 0-4.8-4.8L8 2.6A9 9 0 0 0 12 3z"/></svg>

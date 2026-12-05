@@ -144,6 +144,30 @@ function changeRole(): void {
   });
 }
 
+function changeBalance(): void {
+  const u = props.user;
+  if (!u) return;
+  prompt({
+    title: tr('admin.users.balanceTitle'),
+    text: tr('admin.users.balancePrompt', { name: u.name, balance: u.balance ?? 0 }),
+    okText: tr('admin.users.balanceOk'),
+    input: { type: 'number', value: String(u.balance ?? 0), placeholder: '0' }
+  }).then((v) => {
+    if (v == null) return;
+    const balance = Number(v);
+    if (!Number.isInteger(balance) || balance < 0 || balance > 1000000000) {
+      toast(tr('admin.users.balanceBad'));
+      return;
+    }
+    post('/api/admin/user/balance', { name: u.name, balance }).then((j) => {
+      toast(j.ok
+        ? tr('admin.users.balanceSaved', { balance: Number(j.balance ?? balance) })
+        : tr(j.error || 'common.opFailed'));
+      if (j.ok) emit('changed');
+    });
+  });
+}
+
 const actions = computed(() => {
   const list = [
     { key: 'name', label: 'admin.users.changeName', danger: false, run: changeName },
@@ -159,6 +183,12 @@ const actions = computed(() => {
       label: props.user && props.user.role === 'admin' ? 'admin.users.roleDemote' : 'admin.users.rolePromote',
       danger: !!(props.user && props.user.role === 'admin'),
       run: changeRole
+    },
+    {
+      key: 'balance',
+      label: 'admin.users.balanceTitle',
+      danger: false,
+      run: changeBalance
     }
   ];
   if (!isSelf.value) list.push({ key: 'del', label: 'admin.users.delBtn', danger: true, run: remove });

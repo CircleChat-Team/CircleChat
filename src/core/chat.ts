@@ -107,7 +107,7 @@ export interface ChatState {
   profile: ProfileData | null;
   myProfileOpen: boolean;
   /** 打开个人资料时想直接落到哪个页签（输入区禁言横幅的「申诉」用它） */
-  profileTab: 'profile' | 'security' | 'penalty' | 'apikey' | null;
+  profileTab: 'profile' | 'wallet' | 'security' | 'penalty' | 'apikey' | null;
   styleOpen: boolean;
   friendSearchOpen: boolean;
   groupDialogOpen: boolean;
@@ -1576,7 +1576,7 @@ export function closeProfile(): void {
   state.profile = null;
 }
 
-export function openMyProfile(tab?: 'profile' | 'security' | 'penalty' | 'apikey'): void {
+export function openMyProfile(tab?: 'profile' | 'wallet' | 'security' | 'penalty' | 'apikey'): void {
   // 个人资料/设置已改为独立页面：这里直接跳转
   state.profileTab = tab || null;
   location.href = '/profile.html' + (tab ? '?tab=' + encodeURIComponent(tab) : '');

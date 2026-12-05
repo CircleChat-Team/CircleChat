@@ -20,7 +20,9 @@
 - 消息里的 GitHub（仓库 / Issue / PR / commit）、Steam 商店、Discord 邀请链接自动出卡片
 - 文件预览：图片、音视频、PDF、EML、ZIP / TAR / GZIP 压缩包；代码高亮、Markdown、数学公式、Mermaid
 - 音频读取 ID3 标题、艺术家、专辑与封面
-- 管理面板：注册审核、用户 / 群组 / 文件管理、登录安全（图形验证码 / GitHub OAuth）、SMTP 邮件配置、审计日志导出与清空
+- 用户钱包与每日签到：余额、签到记录；管理员可配置每日额度、修改用户余额
+- 积分商店：预设商品展示，管理员可编辑商店名称 / 标题样式 / 商品价格与卡片 CSS（购买功能暂未开放）
+- 管理面板：注册审核、用户 / 群组 / 文件管理、登录安全（图形验证码 / GitHub OAuth）、SMTP 邮件配置、钱包 / 商店、审计日志导出与清空
 - 中 / 英 / 日三语界面
 
 ## 环境要求
@@ -118,6 +120,7 @@ npm run build       # 构建前端（Vite）与后端（Nitro）
 | 监听端口 | `PORT=8080 npm start`（默认 8090；由 `.output/server/index.mjs` 监听） |
 | 上传保留天数 | `FILE_TTL_DAYS=30 npm start`（默认 15 天） |
 | SMTP 邮件 | 管理面板「邮件」：服务器 / 端口 / 加密方式 / 账号 / 密码 / 发件人；存 `data/chatplus.db` 的 `app_config` |
+| 钱包 / 商店 | 管理面板「钱包」「商店」：每日签到额度、商店名称 / 标题样式 / 预设商品价格与 CSS；存 `data/chatplus.db` 的 `app_config` |
 | 登录安全 | 管理面板「登录安全」：图形验证码开关、GitHub OAuth |
 | 审计日志 | 管理面板「日志」：筛选、导出 txt / csv / json、清空 |
 | 显示 / 请求地址分离 | 编辑 `public/js/config.js` 的 `apiBase` / `displayBase`（无需重新构建） |
@@ -139,6 +142,7 @@ npm run build       # 构建前端（Vite）与后端（Nitro）
 - 上传文件默认保留 15 天（`FILE_TTL_DAYS` 可调），到期后消息保留并显示「已过期」；图片 / 音频 / 视频 / 文件统一参与清理。
 - 审计日志支持按用户 / 动作筛选、导出 txt / csv / json、清空；清空需要输入确认词。
 - SMTP 密码只保存在服务端，管理接口只回报是否已配置。
+- 钱包余额在 `users.balance`，签到记录在 `checkins`（同一用户同一天唯一）；管理员修改余额与签到额度都会写审计日志。
 - 每个房间保留最近 500 条消息，持久化于 `data/chatplus.db`（SQLite）。
 - 所有 HTTP 请求与 WebSocket 连接写入 `data/access.log`（应用层网络监控）。
 - 后端核心模块位于 `server/lib/`（Nitro 版，由原 `server.js` + `lib/` 整体迁移而来），修改后端前请谨慎。
