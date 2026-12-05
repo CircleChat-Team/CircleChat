@@ -95,6 +95,29 @@ const SCHEMA: Record<string, TableDef> = {
       id: 'INTEGER', username: 'TEXT', day: 'TEXT', amount: 'INTEGER', ts: 'INTEGER'
     }
   },
+  user_items: {
+    create: `
+      CREATE TABLE IF NOT EXISTS user_items (
+        username   TEXT NOT NULL,
+        product_id TEXT NOT NULL,
+        type       TEXT NOT NULL,
+        name       TEXT NOT NULL,
+        effect     TEXT NOT NULL DEFAULT '',
+        text       TEXT NOT NULL DEFAULT '',
+        price      INTEGER NOT NULL DEFAULT 0,
+        ts         INTEGER NOT NULL,
+        equipped   INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (username, product_id)
+      );
+      CREATE INDEX IF NOT EXISTS idx_user_items_user ON user_items(username, type);
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_user_items_equipped
+        ON user_items(username, type) WHERE equipped = 1;
+    `,
+    columns: {
+      username: 'TEXT', product_id: 'TEXT', type: 'TEXT', name: 'TEXT',
+      effect: 'TEXT', text: 'TEXT', price: 'INTEGER', ts: 'INTEGER', equipped: 'INTEGER'
+    }
+  },
   app_config: {
     create: `
       CREATE TABLE IF NOT EXISTS app_config (

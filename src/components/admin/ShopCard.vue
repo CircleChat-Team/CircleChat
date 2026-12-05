@@ -67,7 +67,9 @@ function save(): void {
       name: p.name,
       price: Number(p.price),
       desc: p.desc,
-      css: p.css
+      css: p.css,
+      type: p.type,
+      effect: p.effect
     }))
   })
     .then((j) => {
@@ -161,7 +163,7 @@ function previewStyle(p: ShopProduct): string {
           :key="p.id"
           class="rounded-xl border border-line bg-fill/60 p-3"
         >
-          <div class="grid gap-2 sm:grid-cols-3">
+          <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             <label class="flex flex-col gap-1">
               <span class="text-[11px] text-muted">{{ tr('admin.shop.productName') }}</span>
               <input
@@ -190,6 +192,18 @@ function previewStyle(p: ShopProduct): string {
                 class="h-9 rounded-lg border border-line bg-panel px-2.5 text-xs outline-none focus:border-primary"
               >
             </label>
+            <label class="flex flex-col gap-1">
+              <span class="text-[11px] text-muted">{{ tr('admin.shop.type') }}</span>
+              <select
+                v-model="p.type"
+                class="h-9 rounded-lg border border-line bg-panel px-2.5 text-xs outline-none focus:border-primary"
+              >
+                <option value="badge">{{ tr('shop.type.badge') }}</option>
+                <option value="title">{{ tr('shop.type.title') }}</option>
+                <option value="theme">{{ tr('shop.type.theme') }}</option>
+                <option value="pin">{{ tr('shop.type.pin') }}</option>
+              </select>
+            </label>
           </div>
 
           <label class="mt-2 flex flex-col gap-1">
@@ -204,9 +218,36 @@ function previewStyle(p: ShopProduct): string {
             ></textarea>
           </label>
 
+          <label class="mt-2 flex flex-col gap-1">
+            <span class="text-[11px] text-muted">{{ tr('admin.shop.effect') }}</span>
+            <textarea
+              v-model="p.effect"
+              rows="2"
+              maxlength="4096"
+              spellcheck="false"
+              class="rounded-lg border border-line bg-panel px-2.5 py-2 font-mono text-xs outline-none focus:border-primary"
+              :placeholder="tr('admin.shop.stylePlaceholder')"
+            ></textarea>
+          </label>
+
           <div class="mt-2 rounded-lg p-2.5 text-xs" :style="previewStyle(p)">
             <span class="font-semibold">{{ p.name || '…' }}</span>
             <span class="ml-2 opacity-80">{{ tr('shop.price', { price: Number(p.price) || 0 }) }}</span>
+          </div>
+
+          <div class="mt-1.5 flex items-center gap-2">
+            <span class="text-[10px] text-muted">{{ tr('shop.effectPreview') }}</span>
+            <span
+              v-if="p.type === 'badge' || p.type === 'title'"
+              class="inline-flex max-w-[180px] items-center truncate rounded-full px-2 py-0.5 text-[10px] font-semibold leading-4"
+              :style="p.effect"
+            >{{ p.name || '…' }}</span>
+            <span
+              v-else-if="p.type === 'theme'"
+              class="inline-block h-6 w-6 rounded-full bg-fill"
+              :style="p.effect"
+            ></span>
+            <span v-else class="rounded-md px-2 py-1 text-[11px]" :style="p.effect">{{ p.name || '…' }}</span>
           </div>
         </div>
       </div>

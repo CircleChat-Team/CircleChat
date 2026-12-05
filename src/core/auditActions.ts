@@ -65,6 +65,9 @@ export const ACTION_KEYS: Record<string, string> = {
   'wallet.checkin': 'admin.action.walletCheckin',
   'wallet.config': 'admin.action.walletConfig',
   'shop.config': 'admin.action.shopConfig',
+  'shop.buy': 'admin.action.shopBuy',
+  'shop.equip': 'admin.action.shopEquip',
+  'shop.unequip': 'admin.action.shopUnequip',
   'admin.captcha': 'admin.action.captcha',
   'admin.file.delBatch': 'admin.action.fileDelBatch',
   'admin.log.clear': 'admin.action.logClear',
@@ -120,7 +123,7 @@ export const ACTION_GROUPS: ActionGroup[] = [
   {
     key: 'shop',
     label: 'admin.logGroup.shop',
-    actions: ['shop.config']
+    actions: ['shop.config', 'shop.buy', 'shop.equip', 'shop.unequip']
   },
   {
     key: 'message',

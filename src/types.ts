@@ -41,19 +41,51 @@ export interface WalletInfo {
   history: WalletCheckinItem[];
 }
 
+/** 商品效果类型：徽章 / 头衔 / 主题 / 置顶留言 */
+export type ShopProductType = 'badge' | 'title' | 'theme' | 'pin';
+
 /** 商店配置（GET /api/shop、GET /api/admin/shop） */
 export interface ShopProduct {
   id: string;
   name: string;
   price: number;
   desc: string;
+  /** 商品卡片的展示样式 */
   css: string;
+  /** 购买后生效的效果类型 */
+  type: ShopProductType;
+  /** 生效样式（徽章 / 头衔 / 头像框 / 置顶留言） */
+  effect: string;
 }
 
 export interface ShopConfig {
   name: string;
   style: string;
   products: ShopProduct[];
+}
+
+/** 已购买的商品快照（GET /api/shop、GET /api/me、GET /api/users） */
+export interface UserEffectItem {
+  id: string;
+  type: ShopProductType;
+  name: string;
+  effect: string;
+  /** title / pin 的展示文本 */
+  text: string;
+  price: number;
+  ts: number;
+  equipped: boolean;
+}
+
+/** 当前用户已使用的效果；每个类型最多一个 */
+export type UserEffects = Partial<Record<ShopProductType, UserEffectItem>>;
+
+/** 商店页数据（GET /api/shop） */
+export interface ShopInfo {
+  shop: ShopConfig;
+  balance: number;
+  items: UserEffectItem[];
+  equipped: UserEffects;
 }
 
 /** 待审核注册申请（GET /api/admin/approvals） */
@@ -318,6 +350,8 @@ export interface ChatUser {
   image?: string | null;
   role?: string;
   lastSeen?: number | null;
+  /** 已装备的商品效果（徽章 / 头衔 / 主题 / 置顶） */
+  effects?: UserEffects;
 }
 
 export interface Friend {
@@ -355,4 +389,5 @@ export interface ProfileData {
   image?: string | null;
   online?: boolean;
   msgs?: number;
+  effects?: UserEffects;
 }

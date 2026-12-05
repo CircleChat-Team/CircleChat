@@ -12,6 +12,7 @@ import {
   canGroup,
   mentionsMe,
   fmtSize,
+  effectsFor,
   getProfile,
   jumpToMessage,
   openContextMenu,
@@ -38,6 +39,8 @@ const mentionMe = computed(() => props.msg.type === 'text' && mentionsMe(props.m
 const isSelected = computed(() => props.msg.idx != null && chatState.selected.indexOf(props.msg.idx) !== -1);
 // 音/视频渲染：消息类型优先，type='file' 时按扩展名兜底（兼容历史上传的 .mkv 等）
 const kind = computed(() => mediaKind(props.msg.type, props.msg.name));
+/** 发送者已装备的商品效果（徽章 / 头衔 / 主题 / 置顶） */
+const fx = computed(() => effectsFor(props.msg.from));
 
 /** 过期占位文案：图片 / 音频 / 视频 / 其它文件分别说清楚，别一律「文件已过期」 */
 const expiredText = computed(() => {
@@ -168,7 +171,7 @@ watch(
     @contextmenu.prevent="onCtx"
     @click="onMsgClick"
   >
-    <div class="msg-avatar" @click="!grouped && openProfile()">
+    <div class="msg-avatar" :style="fx.theme ? fx.theme.effect : ''" @click="!grouped && openProfile()">
       <img v-if="avatarFor(msg.from)" :src="avatarFor(msg.from)!" :alt="msg.from" />
       <span v-else class="avatar-letter" :style="{ background: avatarColor(msg.from) }">{{ initial(msg.from) }}</span>
     </div>
@@ -179,7 +182,22 @@ watch(
 
     <div class="msg-body">
       <div class="meta">
-        <span class="meta-text">{{ (self ? '' : msg.from + ' · ') + clock(msg.ts || msg.time) }}</span>
+        <span class="meta-text inline-flex min-w-0 items-center gap-1">
+          <span v-if="!self" class="cursor-pointer" @click.stop="openProfile">{{ msg.from }}</span>
+          <span
+            v-if="fx.title"
+            class="inline-flex max-w-[140px] items-center truncate rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-4"
+            :class="fx.title.effect ? '' : 'bg-primary/12 text-primary'"
+            :style="fx.title.effect"
+          >{{ fx.title.text || fx.title.name }}</span>
+          <span
+            v-if="fx.badge"
+            class="inline-flex max-w-[140px] items-center truncate rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-4"
+            :class="fx.badge.effect ? '' : 'bg-primary/12 text-primary'"
+            :style="fx.badge.effect"
+          >{{ fx.badge.name }}</span>
+          <span>{{ (self ? '' : ' · ') + clock(msg.ts || msg.time) }}</span>
+        </span>
       </div>
 
       <div v-if="msg.reply" class="quote" @click="jumpTo(msg.reply.idx)">

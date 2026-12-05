@@ -21,7 +21,7 @@
 - 文件预览：图片、音视频、PDF、EML、ZIP / TAR / GZIP 压缩包；代码高亮、Markdown、数学公式、Mermaid
 - 音频读取 ID3 标题、艺术家、专辑与封面
 - 用户钱包与每日签到：余额、签到记录；管理员可配置每日额度、修改用户余额
-- 积分商店：预设商品展示，管理员可编辑商店名称 / 标题样式 / 商品价格与卡片 CSS（购买功能暂未开放）
+- 积分商店：购买、扣积分、拥有/使用/取消使用；商品支持徽章 / 头衔 / 主题 / 置顶留言四类效果，购买后自动生效并显示在聊天昵称、资料卡与个人主页
 - 管理面板：注册审核、用户 / 群组 / 文件管理、登录安全（图形验证码 / GitHub OAuth）、SMTP 邮件配置、钱包 / 商店、审计日志导出与清空
 - 中 / 英 / 日三语界面
 
@@ -120,7 +120,7 @@ npm run build       # 构建前端（Vite）与后端（Nitro）
 | 监听端口 | `PORT=8080 npm start`（默认 8090；由 `.output/server/index.mjs` 监听） |
 | 上传保留天数 | `FILE_TTL_DAYS=30 npm start`（默认 15 天） |
 | SMTP 邮件 | 管理面板「邮件」：服务器 / 端口 / 加密方式 / 账号 / 密码 / 发件人；存 `data/chatplus.db` 的 `app_config` |
-| 钱包 / 商店 | 管理面板「钱包」「商店」：每日签到额度、商店名称 / 标题样式 / 预设商品价格与 CSS；存 `data/chatplus.db` 的 `app_config` |
+| 钱包 / 商店 | 管理面板「钱包」「商店」：每日签到额度、商店名称 / 标题样式 / 商品价格、卡片 CSS、效果类型与生效 CSS；配置存 `app_config`，购买记录与已用效果存 `user_items` |
 | 登录安全 | 管理面板「登录安全」：图形验证码开关、GitHub OAuth |
 | 审计日志 | 管理面板「日志」：筛选、导出 txt / csv / json、清空 |
 | 显示 / 请求地址分离 | 编辑 `public/js/config.js` 的 `apiBase` / `displayBase`（无需重新构建） |
@@ -143,6 +143,7 @@ npm run build       # 构建前端（Vite）与后端（Nitro）
 - 审计日志支持按用户 / 动作筛选、导出 txt / csv / json、清空；清空需要输入确认词。
 - SMTP 密码只保存在服务端，管理接口只回报是否已配置。
 - 钱包余额在 `users.balance`，签到记录在 `checkins`（同一用户同一天唯一）；管理员修改余额与签到额度都会写审计日志。
+- 商店购买记录在 `user_items`（按用户名 + 商品 id 唯一），购买时写入商品快照；同一用户同一效果类型只能使用一个（`equipped=1` 的部分唯一索引兜底）。
 - 每个房间保留最近 500 条消息，持久化于 `data/chatplus.db`（SQLite）。
 - 所有 HTTP 请求与 WebSocket 连接写入 `data/access.log`（应用层网络监控）。
 - 后端核心模块位于 `server/lib/`（Nitro 版，由原 `server.js` + `lib/` 整体迁移而来），修改后端前请谨慎。

@@ -340,6 +340,11 @@ export function deleteUser(name: string): boolean {
   } catch {
     /* 旧库尚未迁移时忽略 */
   }
+  try {
+    d.prepare('DELETE FROM user_items WHERE username = ?').run(name);
+  } catch {
+    /* 旧库尚未迁移时忽略 */
+  }
   return true;
 }
 
@@ -480,6 +485,11 @@ export function renameUser(oldName: string, newName: string): boolean {
     d.prepare('UPDATE users SET name = ?, updated = ? WHERE name = ?').run(neu, now, old);
     try {
       d.prepare('UPDATE checkins SET username = ? WHERE username = ?').run(neu, old);
+    } catch {
+      /* 旧库尚未迁移时忽略 */
+    }
+    try {
+      d.prepare('UPDATE user_items SET username = ? WHERE username = ?').run(neu, old);
     } catch {
       /* 旧库尚未迁移时忽略 */
     }

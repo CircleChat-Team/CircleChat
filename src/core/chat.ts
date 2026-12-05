@@ -27,7 +27,8 @@ import type {
   ProfileData,
   MergeData,
   MergeItem,
-  SearchHit
+  SearchHit,
+  UserEffects
 } from '../types';
 
 /** 搜索范围：room = 当前会话；all = 我的全部会话 */
@@ -73,6 +74,8 @@ export interface ChatState {
   lastSeen: Record<string, number>;
   allUsers: ChatUser[];
   userImages: Record<string, string | null>;
+  /** 用户名 -> 已装备的商品效果（徽章 / 头衔 / 主题 / 置顶） */
+  userEffects: Record<string, UserEffects>;
   myGroups: ChatGroup[];
   myFriends: Friend[];
   friendRequests: FriendRequest[];
@@ -167,6 +170,7 @@ const state = reactive<ChatState>({
   lastSeen: {},
   allUsers: [],
   userImages: {},
+  userEffects: {},
   myGroups: [],
   myFriends: [],
   friendRequests: [],
@@ -325,7 +329,7 @@ function connectWs(): void {
   };
 
   sock.onmessage = (ev: MessageEvent) => {
-    let obj: { type?: string; data?: any; from?: string; gid?: string | number | null; users?: string[]; away?: string[]; platforms?: PresencePlatforms; lastSeen?: Record<string, number>; by?: string; owner?: string; admin?: boolean; username?: string } | null = null;
+    let obj: { type?: string; data?: any; from?: string; gid?: string | number | null; users?: string[]; away?: string[]; platforms?: PresencePlatforms; lastSeen?: Record<string, number>; by?: string; owner?: string; admin?: boolean; username?: string; effects?: UserEffects } | null = null;
     try {
       obj = JSON.parse(ev.data as string);
     } catch {
@@ -412,6 +416,12 @@ function connectWs(): void {
         // 管理员修改了用户名：刷新页面以更新身份信息
         if (obj.username) location.reload();
         break;
+      case 'shop.changed': {
+        // 有人购买/使用/取消使用商品：更新本地的效果表，消息里的徽章/头衔立即跟着变
+        const who = String(obj.username || '');
+        if (who) state.userEffects[who] = (obj.effects as UserEffects) || {};
+        break;
+      }
       default:
         break;
     }
@@ -688,6 +698,7 @@ function loadMe(): Promise<boolean> {
     state.online = (j.online as string[]) || [];
     state.away = (j.away as string[]) || [];
     state.platforms = (j.platforms as PresencePlatforms) || {};
+    state.userEffects[state.me] = (j.effects as UserEffects) || {};
     if (j.lastSeen) state.lastSeen = j.lastSeen as Record<string, number>;
     return true;
   });
@@ -700,9 +711,11 @@ function loadUsers(): Promise<void> {
         if (j.ok) {
           state.allUsers = (j.users as ChatUser[]) || [];
           state.userImages = {};
+          state.userEffects = {};
           state.allUsers.forEach((u) => {
             state.userImages[u.name] = u.image || null;
             if (u.lastSeen) state.lastSeen[u.name] = Number(u.lastSeen);
+            if (u.effects) state.userEffects[u.name] = u.effects;
           });
         }
       })
@@ -1591,6 +1604,7 @@ export function bootProfilePage(): Promise<boolean> {
         return false;
       }
       state.me = String(j.username || '');
+      state.userEffects[state.me] = (j.effects as UserEffects) || {};
       return loadUsers().then(() => true);
     })
     .catch(() => {
@@ -1931,6 +1945,11 @@ export function avatarColor(name: string): string {
 
 export function avatarFor(name: string): string | null {
   return state.userImages[name] || null;
+}
+
+/** 某用户已装备的商品效果；没有则返回空对象，调用方无需判空 */
+export function effectsFor(name: string): UserEffects {
+  return state.userEffects[name] || {};
 }
 
 export function isOnline(name: string): boolean {

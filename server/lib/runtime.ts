@@ -808,8 +808,9 @@ function requiredScope(method: string, pathname: string): string {
   // 账号 - 资料 / 设置（POST 为写）
   if (pathname === '/api/profile' || pathname === '/api/settings') return m === 'POST' ? 'profile.write' : 'profile.read';
   // 钱包 / 签到 / 商店
-  if (pathname === '/api/wallet' || pathname === '/api/shop') return 'profile.read';
+  if (pathname === '/api/wallet' || pathname === '/api/shop' || pathname === '/api/shop/mine') return 'profile.read';
   if (pathname === '/api/checkin') return 'profile.write';
+  if (pathname.indexOf('/api/shop/') === 0) return 'profile.write';
   if (pathname === '/api/me/notifications/read') return 'profile.write';
   // 账号 - 只读（资料 / 处罚 / 申诉 / 通知 / 公告）
   if (pathname === '/api/me' || pathname === '/api/oauth/me' ||
@@ -1995,6 +1996,7 @@ function handleApi(req: any, res: any, urlObj: any, pathname: string, ip: string
       username: me.username,
       role: auth.getRole(me.username),
       balance: auth.getBalance(me.username),
+      effects: shop.equipped(me.username),
       online,
       away: currentAway(),
       platforms: currentPlatforms(), // 在线用户的连接来源（网页端 / 桌面客户端）
@@ -2223,6 +2225,7 @@ function handleApi(req: any, res: any, urlObj: any, pathname: string, ip: string
   if (pathname === '/api/users' && req.method === 'GET') {
     const q = (urlObj.searchParams.get('q') || '').trim().toLowerCase();
     const raw = auth.loadUsers() || {};
+    const allEffects = shop.equippedAll();
     const users = Object.keys(raw)
       .filter((name) => {
         const status = raw[name].status || auth.STATUS.ACTIVE;
@@ -2230,7 +2233,12 @@ function handleApi(req: any, res: any, urlObj: any, pathname: string, ip: string
         return q === '' || String(name).toLowerCase().indexOf(q) !== -1;
       })
       .sort()
-      .map((name) => ({ name, image: safeAvatar(raw[name].image), lastSeen: ensureLastSeen()[name] || null }));
+      .map((name) => ({
+        name,
+        image: safeAvatar(raw[name].image),
+        lastSeen: ensureLastSeen()[name] || null,
+        effects: allEffects[name] || {}
+      }));
     sendJSON(res, 200, { ok: true, users });
     logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
     return;
@@ -2355,7 +2363,8 @@ function handleApi(req: any, res: any, urlObj: any, pathname: string, ip: string
       created: raw[name].created || null,
       image: safeAvatar(raw[name].image),
       online: online.has(name),
-      msgs: counts[name] || 0
+      msgs: counts[name] || 0,
+      effects: shop.equipped(name)
     });
     logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
     return;
@@ -2404,10 +2413,145 @@ function handleApi(req: any, res: any, urlObj: any, pathname: string, ip: string
     return;
   }
 
-  // GET /api/shop —— 商店配置（登录后可看；目前只展示，不执行购买）
+  // GET /api/shop —— 商店配置 + 当前用户余额 / 已购商品 / 已使用效果
   if (pathname === '/api/shop' && req.method === 'GET') {
-    sendJSON(res, 200, { ok: true, shop: shop.readShop() });
+    sendJSON(res, 200, {
+      ok: true,
+      shop: shop.readShop(),
+      balance: auth.getBalance(me.username),
+      items: shop.userItems(me.username),
+      equipped: shop.equipped(me.username)
+    });
     logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+    return;
+  }
+
+  // POST /api/shop/buy —— 购买商品 {productId}（扣积分 + 记录拥有 + 自动使用）
+  if (pathname === '/api/shop/buy' && req.method === 'POST') {
+    readBody(req, 2048).then((body) => {
+      let o: any = null;
+      try { o = JSON.parse(body.toString('utf8')); } catch (e) {  }
+      const productId = o && typeof o.productId === 'string' ? o.productId.trim() : '';
+      if (!productId) {
+        sendJSON(res, 400, { ok: false, error: 'api.badRequest' });
+        logger.write({ ip, method: req.method, url: pathname, status: 400, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+        return;
+      }
+      let r: shop.BuyResult;
+      try {
+        r = shop.buy(me.username, productId);
+      } catch {
+        sendJSON(res, 500, { ok: false, error: 'shop.buyFailed' });
+        logger.write({ ip, method: req.method, url: pathname, status: 500, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+        return;
+      }
+      if (!r.ok) {
+        const map: Record<string, string> = {
+          bad_product: 'shop.notFound',
+          user_not_found: 'api.user.notFound',
+          not_enough: 'shop.notEnough',
+          already: 'shop.alreadyOwned'
+        };
+        sendJSON(res, 200, { ok: false, error: map[r.error] || 'shop.buyFailed' });
+        logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+        return;
+      }
+      audit.add({
+        actor: me.username,
+        action: 'shop.buy',
+        detail: auditDetail('log.detail.shop.buy', { name: r.item.name, price: r.item.price }),
+        ip
+      });
+      broadcast({ type: 'shop.changed', username: me.username, effects: r.equipped });
+      sendJSON(res, 200, {
+        ok: true,
+        balance: r.balance,
+        item: r.item,
+        items: shop.userItems(me.username),
+        equipped: r.equipped
+      });
+      logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+    }).catch((e) => {
+      sendJSON(res, e.message === 'BODY_TOO_LARGE' ? 413 : 400, { ok: false, error: 'api.badRequest' });
+    });
+    return;
+  }
+
+  // POST /api/shop/equip —— 使用已购商品 {productId, text?}（title / pin 可更新展示文本）
+  if (pathname === '/api/shop/equip' && req.method === 'POST') {
+    readBody(req, 2048).then((body) => {
+      let o: any = null;
+      try { o = JSON.parse(body.toString('utf8')); } catch (e) {  }
+      const productId = o && typeof o.productId === 'string' ? o.productId.trim() : '';
+      const text = o && typeof o.text === 'string' ? o.text : '';
+      if (!productId) {
+        sendJSON(res, 400, { ok: false, error: 'api.badRequest' });
+        logger.write({ ip, method: req.method, url: pathname, status: 400, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+        return;
+      }
+      let r: shop.EquipResult;
+      try {
+        r = shop.equip(me.username, productId, text);
+      } catch {
+        sendJSON(res, 500, { ok: false, error: 'shop.equipFailed' });
+        logger.write({ ip, method: req.method, url: pathname, status: 500, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+        return;
+      }
+      if (!r.ok) {
+        const map: Record<string, string> = {
+          not_owned: 'shop.notOwned',
+          user_not_found: 'api.user.notFound'
+        };
+        sendJSON(res, 200, { ok: false, error: map[r.error] || 'shop.equipFailed' });
+        logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+        return;
+      }
+      audit.add({
+        actor: me.username,
+        action: 'shop.equip',
+        detail: auditDetail('log.detail.shop.equip', { name: r.item.name }),
+        ip
+      });
+      broadcast({ type: 'shop.changed', username: me.username, effects: r.equipped });
+      sendJSON(res, 200, {
+        ok: true,
+        item: r.item,
+        items: shop.userItems(me.username),
+        equipped: r.equipped
+      });
+      logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+    }).catch((e) => {
+      sendJSON(res, e.message === 'BODY_TOO_LARGE' ? 413 : 400, { ok: false, error: 'api.badRequest' });
+    });
+    return;
+  }
+
+  // POST /api/shop/unequip —— 取消使用某个类型的效果 {type}
+  if (pathname === '/api/shop/unequip' && req.method === 'POST') {
+    readBody(req, 2048).then((body) => {
+      let o: any = null;
+      try { o = JSON.parse(body.toString('utf8')); } catch (e) {  }
+      const type = o && typeof o.type === 'string' ? o.type.trim() : '';
+      const before = shop.equipped(me.username);
+      const current = shop.isProductType(type) ? before[type] : undefined;
+      const r = shop.unequip(me.username, type);
+      if (!r.ok) {
+        sendJSON(res, 200, { ok: false, error: 'shop.badType' });
+        logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+        return;
+      }
+      audit.add({
+        actor: me.username,
+        action: 'shop.unequip',
+        detail: auditDetail('log.detail.shop.unequip', { name: current ? current.name : type }),
+        ip
+      });
+      broadcast({ type: 'shop.changed', username: me.username, effects: r.equipped });
+      sendJSON(res, 200, { ok: true, items: shop.userItems(me.username), equipped: r.equipped });
+      logger.write({ ip, method: req.method, url: pathname, status: 200, ms: Date.now() - t0, ua: req.headers['user-agent'] });
+    }).catch((e) => {
+      sendJSON(res, e.message === 'BODY_TOO_LARGE' ? 413 : 400, { ok: false, error: 'api.badRequest' });
+    });
     return;
   }
 
